@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easy Print System - บริการสั่งพิมพ์ออนไลน์</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #0056b3;
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: var(--secondary-color); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="tel"], input[type="number"], select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        .file-item { border: 1px solid #eee; padding: 10px; margin-top: 10px; border-radius: 5px; position: relative; }
+        .btn { padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; color: white; }
+        .btn-add { background-color: #28a745; }
+        .btn-submit { background-color: var(--primary-color); width: 100%; margin-top: 20px; font-size: 16px; }
+        .btn-remove { background-color: #dc3545; font-size: 12px; margin-top: 5px; }
+        #totalPrice { font-size: 1.2em; font-weight: bold; text-align: center; margin: 20px 0; color: var(--secondary-color); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Easy Print System</h1>
+    <p style="text-align:center;">LINE OA: @403mtprp</p>
+    
+    <div class="form-group">
+        <label>ชื่อลูกค้า:</label>
+        <input type="text" id="customerName" placeholder="ชื่อ-นามสกุล">
+    </div>
+    <div class="form-group">
+        <label>เบอร์โทรศัพท์:</label>
+        <input type="tel" id="customerPhone" placeholder="08XXXXXXXX">
+    </div>
+
+    <div id="fileList"></div>
+    <button type="button" class="btn btn-add" onclick="addFileField()" style="margin-top:10px;">+ เพิ่มไฟล์งาน</button>
+
+    <div class="form-group" style="margin-top:20px;">
+        <label>หมายเหตุเพิ่มเติม:</label>
+        <textarea id="note" rows="3"></textarea>
+    </div>
+
+    <div id="totalPrice">ราคารวม: 0 บาท</div>
+    <button class="btn btn-submit" onclick="sendToLine()">ส่งข้อมูลไปที่ LINE</button>
+</div>
+
+<script>
+    let fileCount = 0;
+    const fileData = [];
+
+    function addFileField() {
+        fileCount++;
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        div.id = 'file-' + fileCount;
+        div.innerHTML = `
+            <label>ชื่อไฟล์:</label>
+            <input type="text" class="f-name">
+            <label>ประเภท:</label>
+            <select class="f-type" onchange="calculate()">
+                <option value="1">ขาวดำ (1 บาท/หน้า)</option>
+                <option value="3">สี (3 บาท/หน้า)</option>
+            </select>
+            <label>จำนวนหน้า:</label>
+            <input type="number" class="f-pages" value="1" min="1" oninput="calculate()">
+            <label>จำนวนชุด:</label>
+            <input type="number" class="f-sets" value="1" min="1" oninput="calculate()">
+            <label><input type="checkbox" class="f-bind" onchange="calculate()"> เข้าเล่ม (+50 บาท/เล่ม)</label>
+            <label><input type="checkbox" class="f-coat" onchange="calculate()"> เคลือบ (+30 บาท/แผ่น)</label>
+            <button class="btn btn-remove" onclick="removeFile('${div.id}')">ลบไฟล์นี้</button>
+        `;
+        document.getElementById('fileList').appendChild(div);
+        calculate();
+    }
+
+    function removeFile(id) {
+        document.getElementById(id).remove();
+        calculate();
+    }
+
+    function calculate() {
+        let total = 0;
+        const files = document.querySelectorAll('.file-item');
+        files.forEach(f => {
+            const pricePerPage = parseInt(f.querySelector('.f-type').value);
+            const pages = parseInt(f.querySelector('.f-pages').value) || 0;
+            const sets = parseInt(f.querySelector('.f-sets').value) || 0;
+            const bind = f.querySelector('.f-bind').checked ? 50 : 0;
+            const coat = f.querySelector('.f-coat').checked ? 30 : 0;
+            
+            total += (pages * pricePerPage * sets) + (bind * sets) + (coat * pages * sets);
+        });
+        document.getElementById('totalPrice').innerText = 'ราคารวม: ' + total + ' บาท';
+        return total;
+    }
+
+    function sendToLine() {
+        const name = document.getElementById('customerName').value;
+        const phone = document.getElementById('customerPhone').value;
+        const note = document.getElementById('note').value;
+        const total = calculate();
+        
+        let message = `รายการสั่งพิมพ์: %0Aชื่อ: ${name}%0Aเบอร์โทร: ${phone}%0A%0A`;
+        
+        const files = document.querySelectorAll('.file-item');
+        files.forEach((f, index) => {
+            message += `ไฟล์ที่ ${index+1}: ${f.querySelector('.f-name').value || 'ไม่มีชื่อไฟล์'}%0A`;
+            message += `- ${f.querySelector('.f-type').options[f.querySelector('.f-type').selectedIndex].text}%0A`;
+            message += `- จำนวน: ${f.querySelector('.f-pages').value} หน้า x ${f.querySelector('.f-sets').value} ชุด%0A`;
+        });
+        
+        message += `%0Aหมายเหตุ: ${note}%0Aรวมเป็นเงิน: ${total} บาท`;
+        
+        // Use LINE URL Scheme for messaging
+        window.location.href = `https://line.me/R/oaMessage/@403mtprp/?${message}`;
+    }
+</script>
+</body>
+</html>
